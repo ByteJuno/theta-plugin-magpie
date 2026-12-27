@@ -270,7 +270,7 @@ fun MagpieSettingsScreen(
                         enabled = !busy,
                         singleLine = true,
                         label = { ThetaText("远程 Magpie 网关地址") },
-                        placeholder = { ThetaText("例如 http://192.168.1.10:3425") },
+                        placeholder = { ThetaText("例如 192.168.1.10:3425") },
                     )
                     ThetaTextField(
                         value = remoteWebDraft,
@@ -279,7 +279,7 @@ fun MagpieSettingsScreen(
                         enabled = !busy,
                         singleLine = true,
                         label = { ThetaText("远程 Web 管理页地址（可选）") },
-                        placeholder = { ThetaText("例如 http://192.168.1.10:3430/?k=...") },
+                        placeholder = { ThetaText("例如 192.168.1.10:3430/?k=...") },
                     )
                     ThetaTextField(
                         value = apiKeyDraft,

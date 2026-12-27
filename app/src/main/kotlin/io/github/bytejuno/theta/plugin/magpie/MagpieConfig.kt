@@ -41,7 +41,7 @@ data class MagpieConfig(
 
     fun effectiveWebUrl(webKey: String): String =
         if (isLocal) buildLocalWebUrl(webPort, webKey)
-        else remoteWebUrl.trim()
+        else normalizeWebUrl(remoteWebUrl)
 
     companion object {
         const val DEFAULT_GATEWAY_PORT = 3425
@@ -83,6 +83,19 @@ data class MagpieConfig(
             }
             val authority = parsed.rawAuthority ?: return ""
             return "$scheme://$authority$path"
+        }
+
+        fun normalizeWebUrl(raw: String): String {
+            var trimmed = raw.trim()
+            if (trimmed.isEmpty()) return ""
+            if (!trimmed.contains("://")) {
+                trimmed = "http://$trimmed"
+            }
+            val parsed = runCatching { URI(trimmed) }.getOrNull() ?: return ""
+            val scheme = parsed.scheme?.lowercase() ?: return ""
+            if (scheme != "http" && scheme != "https") return ""
+            if (parsed.host.isNullOrBlank()) return ""
+            return trimmed
         }
 
         fun buildLocalWebUrl(webPort: Int, webKey: String): String {

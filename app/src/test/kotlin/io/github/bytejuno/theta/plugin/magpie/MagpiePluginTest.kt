@@ -21,6 +21,9 @@ class MagpiePluginTest {
         assertEquals("http://192.168.1.20:3425", MagpieConfig.normalizeGatewayBaseUrl("192.168.1.20:3425/v1/"))
         assertEquals("https://gw.example.com/magpie", MagpieConfig.normalizeGatewayBaseUrl("https://gw.example.com/magpie/v1"))
         assertEquals("", MagpieConfig.normalizeGatewayBaseUrl("ftp://bad.example.com"))
+        assertEquals("http://192.168.1.20:3430/?k=abc", MagpieConfig.normalizeWebUrl("192.168.1.20:3430/?k=abc"))
+        assertEquals("https://magpie.example.com/?k=abc", MagpieConfig.normalizeWebUrl("https://magpie.example.com/?k=abc"))
+        assertEquals("", MagpieConfig.normalizeWebUrl("javascript:alert(1)"))
 
         assertEquals(
             "https://gh-proxy.com/https://github.com/yetone/magpie-releases/releases/download/v1/magpie-cli-android-arm64",
