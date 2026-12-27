@@ -29,31 +29,40 @@ jobs:
           packages: ""
       - name: Install Android 37 platform and build-tools
         run: sdkmanager "platforms;android-37.0" "platforms;android-37.2" "build-tools;37.0.0"
-      - name: Restore optional release keystore
+      - name: Restore release keystore
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         env:
           KEYSTORE_BASE64: ${{ secrets.MAGPIE_RELEASE_KEYSTORE_BASE64 }}
         run: |
           if [[ -n "$KEYSTORE_BASE64" ]]; then
+            umask 077
             printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
             echo "MAGPIE_RELEASE_STORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          else
+            exit 1
           fi
       - run: bash gradlew --no-daemon :sdk:publishToMavenLocal
         working-directory: theta-host
       - name: Test and build Magpie Gateway plugin
         env:
-          MAGPIE_RELEASE_STORE_PASSWORD: ${{ secrets.MAGPIE_RELEASE_STORE_PASSWORD }}
-          MAGPIE_RELEASE_KEY_ALIAS: ${{ secrets.MAGPIE_RELEASE_KEY_ALIAS }}
-          MAGPIE_RELEASE_KEY_PASSWORD: ${{ secrets.MAGPIE_RELEASE_KEY_PASSWORD }}
+          MAGPIE_RELEASE_STORE_PASSWORD: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && secrets.MAGPIE_RELEASE_STORE_PASSWORD }}
+          MAGPIE_RELEASE_KEY_ALIAS: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && secrets.MAGPIE_RELEASE_KEY_ALIAS }}
+          MAGPIE_RELEASE_KEY_PASSWORD: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && secrets.MAGPIE_RELEASE_KEY_PASSWORD }}
         run: bash gradlew --no-daemon :app:testDebugUnitTest :app:assembleRelease
       - name: Remove temporary keystore
         if: always()
         run: rm -f "$RUNNER_TEMP/release.jks"
       - name: Verify APK signature and run Theta plugin-scanner
         run: |
+          set -eo pipefail
           APK="$(pwd)/app/build/outputs/apk/release/app-release.apk"
-          $(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1) verify --print-certs "$APK"
+          $(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1) verify --print-certs "$APK" | tee "$RUNNER_TEMP/certs.txt"
+          if [[ "$GITHUB_EVENT_NAME" != pull_request && "$GITHUB_REF" == refs/heads/main ]]; then
+            grep -Fq "certificate SHA-256 digest: af2804f74cd99ee9c125132bf98b0997c3b233e16ed33a55311ce5a56f977de5" "$RUNNER_TEMP/certs.txt"
+          fi
           (cd theta-host && bash gradlew --no-daemon :plugin-scanner:run --args="$APK")
       - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with:
           name: theta-plugin-magpie
           path: app/build/outputs/apk/release/app-release.apk
