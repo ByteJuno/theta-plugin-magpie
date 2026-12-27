@@ -155,15 +155,14 @@ object MagpieReleaseClient {
         if (!dataDir.exists()) dataDir.mkdirs()
     }
 
-    private fun httpGetText(url: String): String {
-        val conn = openConnection(url, connectTimeoutMs = 10_000, readTimeoutMs = 20_000)
+    internal fun httpGetText(url: String): String {
+        val conn = openConnection(url, connectTimeoutMs = 10_000, readTimeoutMs = 20_000, accept = "application/vnd.github+json")
         return try {
-            conn.setRequestProperty("Accept", "application/vnd.github+json")
             val code = conn.responseCode
             val stream = if (code in 200..299) conn.inputStream else conn.errorStream
             val body = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
             if (code !in 200..299) {
-                throw IOException("GitHub API returned HTTP $code: ${body.take(200)}")
+                throw IOException("GitHub 版本查询失败，HTTP $code: ${body.take(200)}")
             }
             body
         } finally {
@@ -171,7 +170,7 @@ object MagpieReleaseClient {
         }
     }
 
-    private fun openConnection(url: String, connectTimeoutMs: Int, readTimeoutMs: Int): HttpURLConnection {
+    private fun openConnection(url: String, connectTimeoutMs: Int, readTimeoutMs: Int, accept: String? = null): HttpURLConnection {
         var current = url
         var redirects = 0
         while (true) {
@@ -180,13 +179,14 @@ object MagpieReleaseClient {
                 connectTimeout = connectTimeoutMs
                 readTimeout = readTimeoutMs
                 setRequestProperty("User-Agent", USER_AGENT)
+                if (accept != null) setRequestProperty("Accept", accept)
             }
             val code = conn.responseCode
             if (code in setOf(301, 302, 303, 307, 308)) {
                 val location = conn.getHeaderField("Location")
                 conn.disconnect()
                 if (location.isNullOrBlank() || ++redirects > 6) {
-                    throw IOException("Too many redirects while fetching $url")
+                    throw IOException("下载重定向地址缺失或跳转次数过多")
                 }
                 current = URL(URL(current), location).toString()
                 continue
