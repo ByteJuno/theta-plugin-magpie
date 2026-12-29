@@ -198,4 +198,21 @@ class MagpiePluginTest {
             server.stop(0)
         }
     }
+
+    @Test
+    fun settingsMetadataSwitchesDynamicallyByLocale() {
+        val prev = java.util.Locale.getDefault()
+        val page = MagpieSettingsPage(ctx = null, controller = null)
+        try {
+            java.util.Locale.setDefault(java.util.Locale.SIMPLIFIED_CHINESE)
+            assertEquals("Magpie 网关", page.title)
+            assertEquals("一键下载/启停 Magpie 本地网关、打开 Web 管理页并同步模型", page.summary)
+
+            java.util.Locale.setDefault(java.util.Locale.ENGLISH)
+            assertEquals("Magpie Gateway", page.title)
+            assertEquals("Download & control Magpie local gateway, open WebUI, and sync models", page.summary)
+        } finally {
+            java.util.Locale.setDefault(prev)
+        }
+    }
 }

@@ -13,7 +13,7 @@ class MagpieModelProvider(
     private val controller: MagpieRuntimeController,
 ) : ModelProvider {
     override val id: String = EXTENSION_ID
-    override val displayName: String = "Magpie 网关"
+    override val displayName: String get() = MagpieL10n.settingsTitle(ctx.appContext)
     override val authMethods: List<AuthMethod> = listOf(AuthMethod.None)
 
     override suspend fun listModels(auth: Credentials): List<ModelInfo> {

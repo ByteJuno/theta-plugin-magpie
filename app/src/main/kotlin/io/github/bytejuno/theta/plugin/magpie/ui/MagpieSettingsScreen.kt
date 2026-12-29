@@ -31,9 +31,11 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.bytejuno.theta.plugin.magpie.MagpieConfig
+import io.github.bytejuno.theta.plugin.magpie.MagpieL10n
 import io.github.bytejuno.theta.plugin.magpie.MagpieRunMode
 import io.github.bytejuno.theta.plugin.magpie.MagpieRuntimeController
 import io.github.bytejuno.theta.plugin.magpie.MagpieRuntimeState
+import io.github.bytejuno.theta.plugin.magpie.magpieUiTr
 import io.github.bytejuno.thetacore.sdk.PluginContext
 import io.github.bytejuno.thetacore.sdk.ui.*
 import kotlinx.coroutines.CancellationException
@@ -74,7 +76,7 @@ fun MagpieSettingsScreen(
         if (value.isBlank()) return
         val cm = ctx.appContext.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
         cm?.setPrimaryClip(ClipData.newPlainText("Magpie", value))
-        feedback = "已复制 $label"
+        feedback = MagpieL10n.tr("已复制 $label", "Copied $label", ctx.appContext)
     }
 
     fun openExternalBrowser(url: String) {
@@ -92,7 +94,9 @@ fun MagpieSettingsScreen(
         scope.launch {
             try {
                 ctx.browser.open(url)
-                ctx.browser.requestManualTakeover("管理 Magpie 提供商与账号池")
+                ctx.browser.requestManualTakeover(
+                    MagpieL10n.tr("管理 Magpie 提供商与账号池", "Manage Magpie providers & accounts", ctx.appContext),
+                )
             } catch (c: CancellationException) {
                 throw c
             } catch (_: Exception) {
@@ -124,7 +128,7 @@ fun MagpieSettingsScreen(
                 busy = busy,
                 onBack = { route = MagpieRoute.HOME },
                 onRefresh = { scope.launch { controller.refreshStatusAndModels(republish = true) } },
-                onCopyModelId = { id -> copyText("模型 ID", id) },
+                onCopyModelId = { id -> copyText(MagpieL10n.tr("模型 ID", "model ID", ctx.appContext), id) },
                 feedback = feedback,
             )
 
@@ -155,7 +159,7 @@ fun MagpieSettingsScreen(
                             webPort = web,
                             githubMirrorPrefix = mirror,
                         )
-                        feedback = "已保存本地端口与镜像配置"
+                        feedback = MagpieL10n.tr("已保存本地端口与镜像配置", "Saved local ports and mirror settings", ctx.appContext)
                     }
                 },
                 onSaveRemote = { gwUrl, webUrl, apiKey ->
@@ -165,7 +169,7 @@ fun MagpieSettingsScreen(
                             remoteWebUrl = webUrl,
                             apiKey = apiKey,
                         )
-                        feedback = "已保存远程网关配置"
+                        feedback = MagpieL10n.tr("已保存远程网关配置", "Saved remote gateway settings", ctx.appContext)
                     }
                 },
                 onRestart = { scope.launch { controller.restart() } },
@@ -175,8 +179,11 @@ fun MagpieSettingsScreen(
                 state = state,
                 feedback = feedback,
                 onBack = { route = MagpieRoute.HOME },
-                onCopyLogs = { copyText("运行日志", state.logs.joinToString("\n")) },
-                onClearLogs = { controller.clearLogs(); feedback = "已清空运行日志" },
+                onCopyLogs = { copyText(MagpieL10n.tr("运行日志", "logs", ctx.appContext), state.logs.joinToString("\n")) },
+                onClearLogs = {
+                    controller.clearLogs()
+                    feedback = MagpieL10n.tr("已清空运行日志", "Logs cleared", ctx.appContext)
+                },
             )
         }
     }
@@ -199,15 +206,20 @@ private fun MagpieHomePage(
     onNavigate: (MagpieRoute) -> Unit,
 ) {
     val tokens = ThetaUi.tokens
+    val isZh = MagpieL10n.isChineseUi()
     val modes = remember { listOf(MagpieRunMode.ROOT, MagpieRunMode.LINUX, MagpieRunMode.REMOTE) }
 
     ThetaSettingsPage(
-        title = "Magpie 网关",
+        title = magpieUiTr("Magpie 网关", "Magpie Gateway"),
         canGoBack = !state.downloading,
     ) {
         // Mode switcher outside cards, matching Theta's native segmented tabs style.
         ThetaSegmentedTabs(
-            labels = listOf("Root 直跑", "Linux 环境", "远程网关"),
+            labels = listOf(
+                magpieUiTr("Root 直跑", "Root"),
+                magpieUiTr("Linux 环境", "Linux"),
+                magpieUiTr("远程网关", "Remote"),
+            ),
             selectedIndex = modes.indexOf(state.config.mode).coerceAtLeast(0),
             enabled = !busy,
             onSelect = { idx -> onSelectMode(modes[idx]) },
@@ -230,24 +242,25 @@ private fun MagpieHomePage(
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         ThetaText(
                             text = when {
-                                state.healthy -> "网关运行中"
-                                state.starting -> "正在启动网关…"
-                                state.stopping -> "正在停止网关…"
-                                state.downloading -> "正在下载内核…"
-                                !state.config.isLocal && state.gatewayBaseUrl.isBlank() -> "尚未配置远程地址"
-                                !state.config.isLocal -> "远程网关未连接"
-                                !state.binaryInstalled -> "尚未下载内核"
-                                else -> "网关已停止"
+                                state.healthy -> magpieUiTr("网关运行中", "Gateway running")
+                                state.starting -> magpieUiTr("正在启动网关…", "Starting gateway…")
+                                state.stopping -> magpieUiTr("正在停止网关…", "Stopping gateway…")
+                                state.downloading -> magpieUiTr("正在下载内核…", "Downloading binary…")
+                                !state.config.isLocal && state.gatewayBaseUrl.isBlank() -> magpieUiTr("尚未配置远程地址", "Remote URL not set")
+                                !state.config.isLocal -> magpieUiTr("远程网关未连接", "Remote gateway unreachable")
+                                !state.binaryInstalled -> magpieUiTr("尚未下载内核", "Binary not downloaded")
+                                else -> magpieUiTr("网关已停止", "Gateway stopped")
                             },
                             role = ThetaTextRole.TITLE_LARGE,
                             fontWeight = FontWeight.SemiBold,
                         )
                         val versionText = state.liveVersion.ifBlank { state.config.installedVersion }
+                        val modeText = modeLabel(state.config.mode, isZh)
                         ThetaText(
                             text = buildString {
-                                append(modeLabel(state.config.mode))
+                                append(modeText)
                                 if (versionText.isNotBlank()) append(" · $versionText")
-                                append(" · ${state.models.size} 个模型")
+                                append(if (isZh) " · ${state.models.size} 个模型" else " · ${state.models.size} models")
                             },
                             role = ThetaTextRole.BODY_SMALL,
                             color = tokens.onSurfaceVariant,
@@ -256,7 +269,7 @@ private fun MagpieHomePage(
                         )
                     }
                     ThetaStatusBadge(
-                        label = if (state.healthy) "在线" else "离线",
+                        label = if (state.healthy) magpieUiTr("在线", "Online") else magpieUiTr("离线", "Offline"),
                         positive = state.healthy,
                     )
                 }
@@ -285,7 +298,7 @@ private fun MagpieHomePage(
                                 onClick = onDownload,
                                 modifier = Modifier.weight(1f),
                             ) {
-                                ThetaText("下载最新内核", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                ThetaText(magpieUiTr("下载最新内核", "Download binary"), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                         state.config.isLocal && !state.healthy -> {
@@ -294,14 +307,14 @@ private fun MagpieHomePage(
                                 onClick = onStart,
                                 modifier = Modifier.weight(1f),
                             ) {
-                                ThetaText("启动网关", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                ThetaText(magpieUiTr("启动网关", "Start"), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             ThetaSecondaryButton(
                                 enabled = !busy,
                                 onClick = { onNavigate(MagpieRoute.CONFIG) },
                                 modifier = Modifier.weight(1f),
                             ) {
-                                ThetaText("内核与端口", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                ThetaText(magpieUiTr("内核与端口", "Binary & ports"), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                         state.config.isLocal && state.healthy -> {
@@ -310,14 +323,14 @@ private fun MagpieHomePage(
                                 onClick = onOpenExternalWeb,
                                 modifier = Modifier.weight(1f),
                             ) {
-                                ThetaText("打开管理页", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                ThetaText(magpieUiTr("打开管理页", "Open WebUI"), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             ThetaSecondaryButton(
                                 enabled = !busy,
                                 onClick = onStop,
                                 modifier = Modifier.weight(1f),
                             ) {
-                                ThetaText("停止网关", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                ThetaText(magpieUiTr("停止网关", "Stop"), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                         else -> {
@@ -327,7 +340,7 @@ private fun MagpieHomePage(
                                     onClick = { onNavigate(MagpieRoute.CONFIG) },
                                     modifier = Modifier.weight(1f),
                                 ) {
-                                    ThetaText("配置远程网关", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    ThetaText(magpieUiTr("配置远程网关", "Configure remote"), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             } else {
                                 ThetaPrimaryButton(
@@ -335,7 +348,7 @@ private fun MagpieHomePage(
                                     onClick = onRefresh,
                                     modifier = Modifier.weight(1f),
                                 ) {
-                                    ThetaText("检测并同步", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    ThetaText(magpieUiTr("检测并同步", "Check & sync"), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                                 if (state.webUrl.isNotBlank()) {
                                     ThetaSecondaryButton(
@@ -343,7 +356,7 @@ private fun MagpieHomePage(
                                         onClick = onOpenExternalWeb,
                                         modifier = Modifier.weight(1f),
                                     ) {
-                                        ThetaText("管理页", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        ThetaText(magpieUiTr("管理页", "WebUI"), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
                                 }
                             }
@@ -356,31 +369,54 @@ private fun MagpieHomePage(
         // Mode explanation hint (concise)
         ThetaHintText(
             when (state.config.mode) {
-                MagpieRunMode.ROOT -> "Root 直跑：按需从 yetone/magpie-releases 拉取 arm64 静态二进制并后台保活，无需 Linux 环境。"
+                MagpieRunMode.ROOT -> magpieUiTr(
+                    "Root 直跑：按需从 yetone/magpie-releases 拉取 arm64 静态二进制并后台保活，无需 Linux 环境。",
+                    "Root mode: downloads the arm64 static binary from yetone/magpie-releases on demand and keeps it alive without Linux.",
+                )
                 MagpieRunMode.LINUX -> if (state.linuxEnvInstalled) {
-                    "Linux 环境：在 Theta 内置 Linux 中运行 Magpie（免 Root 可用）。"
+                    magpieUiTr(
+                        "Linux 环境：在 Theta 内置 Linux 中运行 Magpie（免 Root 可用）。",
+                        "Linux mode: runs Magpie inside Theta's built-in Linux environment (no Root required).",
+                    )
                 } else {
-                    "尚未安装 Theta Linux 环境：请先前往「设置 → 宿主能力」安装，或切换至 Root 直跑 / 远程网关。"
+                    magpieUiTr(
+                        "尚未安装 Theta Linux 环境：请先前往「设置 → 宿主能力」安装，或切换至 Root 直跑 / 远程网关。",
+                        "Theta Linux environment is not installed. Install it in Settings → Host capabilities, or switch to Root / Remote.",
+                    )
                 }
-                MagpieRunMode.REMOTE -> "远程网关：直连电脑、NAS 或服务器上的 Magpie，手机端零后台进程。"
+                MagpieRunMode.REMOTE -> magpieUiTr(
+                    "远程网关：直连电脑、NAS 或服务器上的 Magpie，手机端零后台进程。",
+                    "Remote mode: connects directly to Magpie on a PC, NAS, or server with no local daemon.",
+                )
             },
         )
 
         // Structured navigation group matching Theta Settings Hub
-        ThetaSectionTitle("管理与同步")
+        ThetaSectionTitle(magpieUiTr("管理与同步", "Manage & sync"))
         ThetaCard {
             ThetaLinkRow(
-                title = "已同步模型",
-                summary = if (state.models.isEmpty()) "启动后在管理页添加提供商，即可自动出现在 Theta 模型选择器"
-                else "已同步到聊天页「Magpie 网关」分组",
-                trailingContent = { ValueTrailing("${state.models.size} 个", if (state.models.isNotEmpty()) tokens.primary else tokens.onSurfaceVariant) },
+                title = magpieUiTr("已同步模型", "Synced models"),
+                summary = if (state.models.isEmpty()) {
+                    magpieUiTr(
+                        "启动后在管理页添加提供商，即可自动出现在 Theta 模型选择器",
+                        "Add providers in WebUI after starting; models appear in Theta's picker automatically",
+                    )
+                } else {
+                    magpieUiTr("已同步到聊天页「Magpie 网关」分组", "Synced into the \"Magpie Gateway\" group in chat")
+                },
+                trailingContent = {
+                    ValueTrailing(
+                        if (isZh) "${state.models.size} 个" else "${state.models.size}",
+                        if (state.models.isNotEmpty()) tokens.primary else tokens.onSurfaceVariant,
+                    )
+                },
                 onClick = { onNavigate(MagpieRoute.MODELS) },
             )
             if (state.webUrl.isNotBlank() && (state.healthy || !state.config.isLocal)) {
                 ThetaDivider()
                 ThetaLinkRow(
-                    title = "内置浏览器打开管理页",
-                    summary = "无需跳出 Theta，直接配置账号池与模型分组",
+                    title = magpieUiTr("内置浏览器打开管理页", "Open WebUI in built-in browser"),
+                    summary = magpieUiTr("无需跳出 Theta，直接配置账号池与模型分组", "Configure accounts and model groups without leaving Theta"),
                     enabled = !busy,
                     onClick = onOpenInternalWeb,
                 )
@@ -388,18 +424,19 @@ private fun MagpieHomePage(
             if (state.gatewayBaseUrl.isNotBlank()) {
                 ThetaDivider()
                 ThetaLinkRow(
-                    title = "接入地址与 API Key",
-                    summary = "复制 OpenAI / Anthropic / Gemini 兼容地址",
+                    title = magpieUiTr("接入地址与 API Key", "Endpoints & API key"),
+                    summary = magpieUiTr("复制 OpenAI / Anthropic / Gemini 兼容地址", "Copy OpenAI / Anthropic / Gemini compatible endpoints"),
                     onClick = { onNavigate(MagpieRoute.ENDPOINTS) },
                 )
             }
             ThetaDivider()
             ThetaLinkRow(
-                title = if (state.config.isLocal) "内核更新与端口设置" else "远程连接配置",
+                title = if (state.config.isLocal) magpieUiTr("内核更新与端口设置", "Binary & port settings") else magpieUiTr("远程连接配置", "Remote gateway settings"),
                 summary = if (state.config.isLocal) {
-                    "网关 :${state.config.gatewayPort} · 管理页 :${state.config.webPort}"
+                    if (isZh) "网关 :${state.config.gatewayPort} · 管理页 :${state.config.webPort}"
+                    else "Gateway :${state.config.gatewayPort} · WebUI :${state.config.webPort}"
                 } else {
-                    state.gatewayBaseUrl.ifBlank { "点击填写远程网关地址与密钥" }
+                    state.gatewayBaseUrl.ifBlank { magpieUiTr("点击填写远程网关地址与密钥", "Tap to set remote gateway URL & API key") }
                 },
                 enabled = !busy,
                 onClick = { onNavigate(MagpieRoute.CONFIG) },
@@ -407,20 +444,20 @@ private fun MagpieHomePage(
             if (state.config.isLocal) {
                 ThetaDivider()
                 ThetaLinkRow(
-                    title = "运行日志",
-                    summary = if (state.logs.isEmpty()) "暂无日志输出" else state.logs.last(),
-                    trailingContent = { ValueTrailing("${state.logs.size} 条", tokens.onSurfaceVariant) },
+                    title = magpieUiTr("运行日志", "Runtime logs"),
+                    summary = if (state.logs.isEmpty()) magpieUiTr("暂无日志输出", "No log output yet") else state.logs.last(),
+                    trailingContent = { ValueTrailing(if (isZh) "${state.logs.size} 条" else "${state.logs.size}", tokens.onSurfaceVariant) },
                     onClick = { onNavigate(MagpieRoute.LOGS) },
                 )
             }
         }
 
         if (state.config.isLocal) {
-            ThetaSectionTitle("运行选项")
+            ThetaSectionTitle(magpieUiTr("运行选项", "Runtime options"))
             ThetaCard {
                 ThetaSwitchRow(
-                    title = "启用插件时自动启动",
-                    subtitle = "Theta 启动后自动在后台拉起本地网关并同步模型",
+                    title = magpieUiTr("启用插件时自动启动", "Auto-start with plugin"),
+                    subtitle = magpieUiTr("Theta 启动后自动在后台拉起本地网关并同步模型", "Automatically start the local gateway and sync models when Theta launches"),
                     checked = state.config.autoStart,
                     enabled = !busy,
                     onCheckedChange = onToggleAutoStart,
@@ -428,8 +465,8 @@ private fun MagpieHomePage(
                 if (state.healthy) {
                     ThetaDivider()
                     ThetaLinkRow(
-                        title = "重启网关并刷新模型",
-                        summary = "修改端口或更新内核后重新拉起进程",
+                        title = magpieUiTr("重启网关并刷新模型", "Restart gateway & refresh models"),
+                        summary = magpieUiTr("修改端口或更新内核后重新拉起进程", "Restart after changing ports or updating binary"),
                         enabled = !busy,
                         onClick = onRestart,
                     )
@@ -449,6 +486,7 @@ private fun MagpieModelsPage(
     onCopyModelId: (String) -> Unit,
 ) {
     val tokens = ThetaUi.tokens
+    val isZh = MagpieL10n.isChineseUi()
     var query by rememberSaveable { mutableStateOf("") }
     val filtered = remember(state.models, query) {
         val q = query.trim().lowercase()
@@ -459,7 +497,7 @@ private fun MagpieModelsPage(
     }
 
     ThetaSettingsPage(
-        title = "已同步模型",
+        title = magpieUiTr("已同步模型", "Synced models"),
         onBack = onBack,
     ) {
         if (state.refreshingModels) ThetaLinearProgress(Modifier.fillMaxWidth())
@@ -471,7 +509,7 @@ private fun MagpieModelsPage(
                 onValueChange = { query = it },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
-                placeholder = { ThetaText("搜索模型名称、ID 或提供商") },
+                placeholder = { ThetaText(magpieUiTr("搜索模型名称、ID 或提供商", "Search model name, ID, or provider")) },
             )
         }
 
@@ -480,20 +518,23 @@ private fun MagpieModelsPage(
             onClick = onRefresh,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            ThetaText(if (state.refreshingModels) "正在刷新…" else "刷新模型列表")
+            ThetaText(if (state.refreshingModels) magpieUiTr("正在刷新…", "Refreshing…") else magpieUiTr("刷新模型列表", "Refresh models"))
         }
 
         if (filtered.isEmpty()) {
             ThetaEmptyStateCard(
-                title = if (state.models.isEmpty()) "暂无可用模型" else "没有匹配的模型",
+                title = if (state.models.isEmpty()) magpieUiTr("暂无可用模型", "No models available") else magpieUiTr("没有匹配的模型", "No matching models"),
                 message = if (state.models.isEmpty()) {
-                    "请先启动 Magpie，在管理页添加提供商或订阅账号后点击刷新。"
+                    magpieUiTr(
+                        "请先启动 Magpie，在管理页添加提供商或订阅账号后点击刷新。",
+                        "Start Magpie, add a provider or account in WebUI, then tap Refresh.",
+                    )
                 } else {
-                    "尝试调整搜索关键词。"
+                    magpieUiTr("尝试调整搜索关键词。", "Try a different search keyword.")
                 },
             )
         } else {
-            ThetaSectionTitle("共 ${filtered.size} 个模型（轻点可复制 ID）")
+            ThetaSectionTitle(if (isZh) "共 ${filtered.size} 个模型（轻点可复制 ID）" else "${filtered.size} models (tap to copy ID)")
             ThetaCard {
                 filtered.forEachIndexed { idx, model ->
                     if (idx > 0) ThetaDivider()
@@ -501,14 +542,14 @@ private fun MagpieModelsPage(
                         append(model.id)
                         model.contextWindow?.let { append(" · ${it / 1000}k") }
                         if (model.owner.isNotBlank()) append(" · ${model.owner}")
-                        if (!model.reasoningLevels.isNullOrEmpty()) append(" · 思考")
+                        if (!model.reasoningLevels.isNullOrEmpty()) append(if (isZh) " · 思考" else " · reasoning")
                     }
                     ThetaLinkRow(
                         title = model.displayName,
                         summary = meta,
                         trailingContent = {
                             if (model.supportsImageInput) {
-                                ThetaStatusBadge(label = "视觉", positive = false)
+                                ThetaStatusBadge(label = magpieUiTr("视觉", "Vision"), positive = false)
                             }
                         },
                         onClick = { onCopyModelId(model.id) },
@@ -528,27 +569,33 @@ private fun MagpieEndpointsPage(
     onOpenExternalWeb: () -> Unit,
     onOpenInternalWeb: () -> Unit,
 ) {
+    val isZh = MagpieL10n.isChineseUi()
     ThetaSettingsPage(
-        title = "接入地址与密钥",
+        title = magpieUiTr("接入地址与密钥", "Endpoints & API key"),
         onBack = onBack,
     ) {
         feedback?.let { FeedbackStrip(it, isError = false) }
-        ThetaHintText("插件已自动把模型同步进聊天页「Magpie 网关」分组；如需在自带模型连接里手动使用 Anthropic / Responses 等协议，可轻点下方条目复制。")
+        ThetaHintText(
+            magpieUiTr(
+                "插件已自动把模型同步进聊天页「Magpie 网关」分组；如需在自带模型连接里手动使用 Anthropic / Responses 等协议，可轻点下方条目复制。",
+                "Models are synced to the \"Magpie Gateway\" group automatically. Tap any item below to copy endpoints for custom Anthropic / Responses connections.",
+            ),
+        )
 
-        ThetaSectionTitle("协议端点（点击复制）")
+        ThetaSectionTitle(magpieUiTr("协议端点（点击复制）", "Protocol endpoints (tap to copy)"))
         ThetaCard {
             ThetaLinkRow(
-                title = "OpenAI 兼容 Base URL",
+                title = magpieUiTr("OpenAI 兼容 Base URL", "OpenAI-compatible Base URL"),
                 summary = state.openAiBaseUrl,
                 trailingContent = { CopyPill() },
                 onClick = { onCopy("OpenAI Base URL", state.openAiBaseUrl) },
             )
             ThetaDivider()
             ThetaLinkRow(
-                title = "Anthropic / Gemini 根地址",
+                title = magpieUiTr("Anthropic / Gemini 根地址", "Anthropic / Gemini root URL"),
                 summary = state.gatewayBaseUrl,
                 trailingContent = { CopyPill() },
-                onClick = { onCopy("网关根地址", state.gatewayBaseUrl) },
+                onClick = { onCopy(if (isZh) "网关根地址" else "gateway URL", state.gatewayBaseUrl) },
             )
             ThetaDivider()
             ThetaLinkRow(
@@ -560,22 +607,22 @@ private fun MagpieEndpointsPage(
         }
 
         if (state.webUrl.isNotBlank()) {
-            ThetaSectionTitle("Web 管理控制台")
+            ThetaSectionTitle(magpieUiTr("Web 管理控制台", "Web management console"))
             ThetaCard {
                 ThetaLinkRow(
-                    title = "复制管理页链接",
+                    title = magpieUiTr("复制管理页链接", "Copy WebUI URL"),
                     summary = state.webUrl,
                     trailingContent = { CopyPill() },
-                    onClick = { onCopy("管理页链接", state.webUrl) },
+                    onClick = { onCopy(if (isZh) "管理页链接" else "WebUI URL", state.webUrl) },
                 )
                 ThetaDivider()
                 ThetaLinkRow(
-                    title = "使用系统浏览器打开",
+                    title = magpieUiTr("使用系统浏览器打开", "Open in system browser"),
                     onClick = onOpenExternalWeb,
                 )
                 ThetaDivider()
                 ThetaLinkRow(
-                    title = "使用 Theta 内置浏览器打开",
+                    title = magpieUiTr("使用 Theta 内置浏览器打开", "Open in Theta built-in browser"),
                     onClick = onOpenInternalWeb,
                 )
             }
@@ -604,7 +651,7 @@ private fun MagpieConfigPage(
     var showApiKey by remember { mutableStateOf(false) }
 
     ThetaSettingsPage(
-        title = if (state.config.isLocal) "内核与端口设置" else "远程连接配置",
+        title = if (state.config.isLocal) magpieUiTr("内核与端口设置", "Binary & port settings") else magpieUiTr("远程连接配置", "Remote gateway settings"),
         onBack = onBack,
         canGoBack = !state.downloading,
     ) {
@@ -622,7 +669,7 @@ private fun MagpieConfigPage(
         state.lastError?.takeIf { it.isNotBlank() }?.let { FeedbackStrip(it, isError = true) }
 
         if (state.config.isLocal) {
-            ThetaSectionTitle("Magpie 内核")
+            ThetaSectionTitle(magpieUiTr("Magpie 内核", "Magpie binary"))
             ThetaCard {
                 Column(
                     Modifier.fillMaxWidth().padding(tokens.pageInset),
@@ -635,18 +682,18 @@ private fun MagpieConfigPage(
                     ) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             ThetaText(
-                                text = if (state.binaryInstalled) "已安装内核" else "未安装内核",
+                                text = if (state.binaryInstalled) magpieUiTr("已安装内核", "Binary installed") else magpieUiTr("未安装内核", "Binary not installed"),
                                 role = ThetaTextRole.TITLE_SMALL,
                                 fontWeight = FontWeight.Medium,
                             )
                             ThetaText(
-                                text = state.config.installedVersion.ifBlank { "来自 yetone/magpie-releases" },
+                                text = state.config.installedVersion.ifBlank { magpieUiTr("来自 yetone/magpie-releases", "From yetone/magpie-releases") },
                                 role = ThetaTextRole.BODY_SMALL,
                                 color = tokens.onSurfaceVariant,
                             )
                         }
                         ThetaStatusBadge(
-                            label = if (state.binaryInstalled) "就绪" else "待下载",
+                            label = if (state.binaryInstalled) magpieUiTr("就绪", "Ready") else magpieUiTr("待下载", "Missing"),
                             positive = state.binaryInstalled,
                         )
                     }
@@ -656,20 +703,23 @@ private fun MagpieConfigPage(
                         modifier = Modifier.fillMaxWidth(),
                         enabled = !busy,
                         singleLine = true,
-                        label = { ThetaText("GitHub 下载加速前缀（可选）") },
-                        placeholder = { ThetaText("留空直连，例如 https://gh-proxy.com/") },
+                        label = { ThetaText(magpieUiTr("GitHub 下载加速前缀（可选）", "GitHub mirror prefix (optional)")) },
+                        placeholder = { ThetaText(magpieUiTr("留空直连，例如 https://gh-proxy.com/", "Leave blank for direct, e.g. https://gh-proxy.com/")) },
                     )
                     ThetaPrimaryButton(
                         enabled = !busy,
                         onClick = { onDownload(mirrorDraft) },
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        ThetaText(if (state.binaryInstalled) "检查并更新 Magpie 内核" else "下载最新 Magpie 内核")
+                        ThetaText(
+                            if (state.binaryInstalled) magpieUiTr("检查并更新 Magpie 内核", "Check & update binary")
+                            else magpieUiTr("下载最新 Magpie 内核", "Download latest binary"),
+                        )
                     }
                 }
             }
 
-            ThetaSectionTitle("本地端口")
+            ThetaSectionTitle(magpieUiTr("本地端口", "Local ports"))
             ThetaCard {
                 Column(
                     Modifier.fillMaxWidth().padding(tokens.pageInset),
@@ -683,7 +733,7 @@ private fun MagpieConfigPage(
                             enabled = !busy,
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            label = { ThetaText("网关端口") },
+                            label = { ThetaText(magpieUiTr("网关端口", "Gateway port")) },
                         )
                         ThetaTextField(
                             value = webPortDraft,
@@ -692,7 +742,7 @@ private fun MagpieConfigPage(
                             enabled = !busy,
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            label = { ThetaText("管理页端口") },
+                            label = { ThetaText(magpieUiTr("管理页端口", "WebUI port")) },
                         )
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -704,19 +754,19 @@ private fun MagpieConfigPage(
                                 onSaveLocalPorts(gw, web, mirrorDraft)
                             },
                             modifier = Modifier.weight(1f),
-                        ) { ThetaText("保存端口") }
+                        ) { ThetaText(magpieUiTr("保存端口", "Save ports")) }
                         if (state.healthy) {
                             ThetaTonalButton(
                                 enabled = !busy,
                                 onClick = onRestart,
                                 modifier = Modifier.weight(1f),
-                            ) { ThetaText("重启生效") }
+                            ) { ThetaText(magpieUiTr("重启生效", "Restart")) }
                         }
                     }
                 }
             }
         } else {
-            ThetaSectionTitle("远程服务器")
+            ThetaSectionTitle(magpieUiTr("远程服务器", "Remote server"))
             ThetaCard {
                 Column(
                     Modifier.fillMaxWidth().padding(tokens.pageInset),
@@ -728,8 +778,8 @@ private fun MagpieConfigPage(
                         modifier = Modifier.fillMaxWidth(),
                         enabled = !busy,
                         singleLine = true,
-                        label = { ThetaText("远程 Magpie 网关地址") },
-                        placeholder = { ThetaText("例如 192.168.1.10:3425") },
+                        label = { ThetaText(magpieUiTr("远程 Magpie 网关地址", "Remote Magpie gateway URL")) },
+                        placeholder = { ThetaText(magpieUiTr("例如 192.168.1.10:3425", "e.g. 192.168.1.10:3425")) },
                     )
                     ThetaTextField(
                         value = remoteWebDraft,
@@ -737,8 +787,8 @@ private fun MagpieConfigPage(
                         modifier = Modifier.fillMaxWidth(),
                         enabled = !busy,
                         singleLine = true,
-                        label = { ThetaText("远程 Web 管理页地址（可选）") },
-                        placeholder = { ThetaText("例如 192.168.1.10:3430/?k=...") },
+                        label = { ThetaText(magpieUiTr("远程 Web 管理页地址（可选）", "Remote WebUI URL (optional)")) },
+                        placeholder = { ThetaText(magpieUiTr("例如 192.168.1.10:3430/?k=...", "e.g. 192.168.1.10:3430/?k=...")) },
                     )
                     ThetaTextField(
                         value = apiKeyDraft,
@@ -747,11 +797,11 @@ private fun MagpieConfigPage(
                         enabled = !busy,
                         singleLine = true,
                         visualTransformation = if (showApiKey) VisualTransformation.None else PasswordVisualTransformation(),
-                        label = { ThetaText("Gateway API Key（可选）") },
-                        placeholder = { ThetaText("留空使用本机默认密钥 magpie") },
+                        label = { ThetaText(magpieUiTr("Gateway API Key（可选）", "Gateway API Key (optional)")) },
+                        placeholder = { ThetaText(magpieUiTr("留空使用本机默认密钥 magpie", "Leave blank for default key magpie")) },
                     )
                     ThetaSwitchRow(
-                        title = "明文显示 API Key",
+                        title = magpieUiTr("明文显示 API Key", "Show API Key"),
                         checked = showApiKey,
                         enabled = !busy,
                         onCheckedChange = { showApiKey = it },
@@ -760,7 +810,7 @@ private fun MagpieConfigPage(
                         enabled = !busy && remoteGwDraft.isNotBlank(),
                         onClick = { onSaveRemote(remoteGwDraft, remoteWebDraft, apiKeyDraft) },
                         modifier = Modifier.fillMaxWidth(),
-                    ) { ThetaText("保存并同步模型") }
+                    ) { ThetaText(magpieUiTr("保存并同步模型", "Save & sync models")) }
                 }
             }
         }
@@ -777,7 +827,7 @@ private fun MagpieLogsPage(
 ) {
     val tokens = ThetaUi.tokens
     ThetaSettingsPage(
-        title = "运行日志",
+        title = magpieUiTr("运行日志", "Runtime logs"),
         onBack = onBack,
     ) {
         feedback?.let { FeedbackStrip(it, isError = false) }
@@ -786,17 +836,20 @@ private fun MagpieLogsPage(
                 enabled = state.logs.isNotEmpty(),
                 onClick = onCopyLogs,
                 modifier = Modifier.weight(1f),
-            ) { ThetaText("复制全部") }
+            ) { ThetaText(magpieUiTr("复制全部", "Copy all")) }
             ThetaSecondaryButton(
                 enabled = state.logs.isNotEmpty(),
                 onClick = onClearLogs,
                 modifier = Modifier.weight(1f),
-            ) { ThetaText("清空日志") }
+            ) { ThetaText(magpieUiTr("清空日志", "Clear logs")) }
         }
         if (state.logs.isEmpty()) {
             ThetaEmptyStateCard(
-                title = "暂无运行日志",
-                message = "启动 Magpie 网关后，最近 120 行标准输出会显示在这里。",
+                title = magpieUiTr("暂无运行日志", "No runtime logs"),
+                message = magpieUiTr(
+                    "启动 Magpie 网关后，最近 120 行标准输出会显示在这里。",
+                    "The last 120 lines of stdout appear here after starting Magpie.",
+                ),
             )
         } else {
             ThetaCard {
@@ -875,7 +928,7 @@ private fun CopyPill() {
             .padding(horizontal = 10.dp, vertical = 4.dp),
     ) {
         ThetaText(
-            text = "复制",
+            text = magpieUiTr("复制", "Copy"),
             role = ThetaTextRole.LABEL_SMALL,
             fontWeight = FontWeight.Medium,
             color = tokens.primary,
@@ -883,8 +936,8 @@ private fun CopyPill() {
     }
 }
 
-private fun modeLabel(mode: MagpieRunMode): String = when (mode) {
-    MagpieRunMode.ROOT -> "Root 直跑"
-    MagpieRunMode.LINUX -> "Linux 环境"
-    MagpieRunMode.REMOTE -> "远程网关"
+private fun modeLabel(mode: MagpieRunMode, isZh: Boolean): String = when (mode) {
+    MagpieRunMode.ROOT -> if (isZh) "Root 直跑" else "Root"
+    MagpieRunMode.LINUX -> if (isZh) "Linux 环境" else "Linux"
+    MagpieRunMode.REMOTE -> if (isZh) "远程网关" else "Remote"
 }
