@@ -17,7 +17,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: ByteJuno/Theta
-          ref: 09a710f94ee123d252efd52b5b6b4b97c8491376
+          ref: 73adcbac222bd31b3d526298a45769d40dc82e0f
           path: theta-host
           persist-credentials: false
       - uses: actions/setup-java@v5

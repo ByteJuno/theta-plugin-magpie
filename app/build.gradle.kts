@@ -38,6 +38,8 @@ private val sharedModules = listOf(
 abstract class GenerateMagpieManifest : DefaultTask() {
     @get:Input abstract val pluginId: Property<String>
     @get:Input abstract val pluginName: Property<String>
+    @get:Input abstract val pluginSummary: Property<String>
+    @get:Input abstract val pluginLocales: MapProperty<String, Map<String, String>>
     @get:Input abstract val pluginVersion: Property<String>
     @get:Input abstract val pluginVersionCode: Property<Int>
     @get:Input abstract val apiLevel: Property<Int>
@@ -52,6 +54,8 @@ abstract class GenerateMagpieManifest : DefaultTask() {
             "schema" to 1,
             "id" to pluginId.get(),
             "name" to pluginName.get(),
+            "summary" to pluginSummary.get(),
+            "locales" to pluginLocales.get(),
             "version" to pluginVersion.get(),
             "versionCode" to pluginVersionCode.get(),
             "type" to "dex",
@@ -64,6 +68,7 @@ abstract class GenerateMagpieManifest : DefaultTask() {
         )
         outputDir.file("theta-plugin.json").get().asFile.writeText(
             JsonOutput.prettyPrint(JsonOutput.toJson(manifest)) + "\n",
+            Charsets.UTF_8,
         )
     }
 }
@@ -129,7 +134,22 @@ androidComponents {
         val taskName = "generate${variant.name.replaceFirstChar(Char::uppercase)}MagpieManifest"
         val task = tasks.register<GenerateMagpieManifest>(taskName) {
             pluginId.set("io.github.bytejuno.theta.plugin.magpie")
-            pluginName.set("Magpie 网关")
+            pluginName.set("Magpie Gateway")
+            pluginSummary.set(
+                "Lightweight Magpie AI Gateway plugin: on-demand upstream binary download, Root direct / Theta Linux / Remote gateway modes, automatic model picker sync, and status/control tools.",
+            )
+            pluginLocales.set(
+                linkedMapOf(
+                    "zh" to linkedMapOf(
+                        "name" to "Magpie 网关",
+                        "summary" to "Magpie AI 网关轻量封装插件：按需拉取官方二进制，支持 Root 直跑、Theta Linux 与远程网关模式，并自动同步模型列表及提供状态控制工具。",
+                    ),
+                    "en" to linkedMapOf(
+                        "name" to "Magpie Gateway",
+                        "summary" to "Lightweight Magpie AI Gateway plugin: on-demand upstream binary download, Root direct / Theta Linux / Remote gateway modes, automatic model picker sync, and status/control tools.",
+                    ),
+                ),
+            )
             pluginVersion.set(output.versionName.map { requireNotNull(it) })
             pluginVersionCode.set(output.versionCode.map { requireNotNull(it) })
             apiLevel.set(2)

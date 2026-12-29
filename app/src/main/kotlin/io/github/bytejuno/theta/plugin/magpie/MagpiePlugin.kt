@@ -56,17 +56,17 @@ class MagpiePlugin : ThetaPlugin {
     }
 }
 
-private class MagpieSettingsPage(
-    private val ctx: PluginContext,
-    private val controller: MagpieRuntimeController,
+internal class MagpieSettingsPage(
+    private val ctx: PluginContext?,
+    private val controller: MagpieRuntimeController?,
 ) : SettingsPage {
     override val id: String = "magpie_gateway_settings"
-    override val title: String = "Magpie 网关"
-    override val summary: String = "一键下载/启停 Magpie 本地网关、打开 Web 管理页并同步模型"
+    override val title: String get() = MagpieL10n.settingsTitle(ctx?.appContext)
+    override val summary: String get() = MagpieL10n.settingsSummary(ctx?.appContext)
     override val showInHostSettings: Boolean = true
 
     @Composable
     override fun Content() {
-        MagpieSettingsScreen(ctx = ctx, controller = controller)
+        MagpieSettingsScreen(ctx = requireNotNull(ctx), controller = requireNotNull(controller))
     }
 }

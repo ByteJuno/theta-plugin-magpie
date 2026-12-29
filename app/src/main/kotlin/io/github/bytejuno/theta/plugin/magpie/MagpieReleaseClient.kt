@@ -162,7 +162,12 @@ object MagpieReleaseClient {
             val stream = if (code in 200..299) conn.inputStream else conn.errorStream
             val body = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
             if (code !in 200..299) {
-                throw IOException("GitHub 版本查询失败，HTTP $code: ${body.take(200)}")
+                throw IOException(
+                    MagpieL10n.tr(
+                        "GitHub 版本查询失败，HTTP $code: ${body.take(200)}",
+                        "GitHub release check failed, HTTP $code: ${body.take(200)}",
+                    ),
+                )
             }
             body
         } finally {
@@ -186,7 +191,12 @@ object MagpieReleaseClient {
                 val location = conn.getHeaderField("Location")
                 conn.disconnect()
                 if (location.isNullOrBlank() || ++redirects > 6) {
-                    throw IOException("下载重定向地址缺失或跳转次数过多")
+                    throw IOException(
+                        MagpieL10n.tr(
+                            "下载重定向地址缺失或跳转次数过多",
+                            "Download redirect location missing or too many redirects",
+                        ),
+                    )
                 }
                 current = URL(URL(current), location).toString()
                 continue
