@@ -216,9 +216,9 @@ private fun MagpieHomePage(
         // Mode switcher outside cards, matching Theta's native segmented tabs style.
         ThetaSegmentedTabs(
             labels = listOf(
-                magpieUiTr("Root 直跑", "Root"),
-                magpieUiTr("Linux 环境", "Linux"),
-                magpieUiTr("远程网关", "Remote"),
+                "Root",
+                "Linux",
+                magpieUiTr("远程", "Remote"),
             ),
             selectedIndex = modes.indexOf(state.config.mode).coerceAtLeast(0),
             enabled = !busy,
