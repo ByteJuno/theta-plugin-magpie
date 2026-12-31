@@ -5,7 +5,9 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,7 +17,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -28,7 +29,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.bytejuno.theta.plugin.magpie.MagpieConfig
 import io.github.bytejuno.theta.plugin.magpie.MagpieL10n
@@ -105,7 +105,7 @@ fun MagpieSettingsScreen(
         }
     }
 
-    Crossfade(targetState = route, label = "magpie_route") { current ->
+    PluginPage(route) { current ->
         when (current) {
             MagpieRoute.HOME -> MagpieHomePage(
                 state = state,
@@ -228,51 +228,38 @@ private fun MagpieHomePage(
         feedback?.let { FeedbackStrip(it, isError = false) }
         state.lastError?.takeIf { it.isNotBlank() }?.let { FeedbackStrip(it, isError = true) }
 
-        // Hero status card
-        ThetaCard {
+        ThetaCard(Modifier.animateContentSize(tween(if (tokens.isHyper) 220 else 200))) {
             Column(
                 Modifier.fillMaxWidth().padding(tokens.pageInset),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Row(
-                    Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        ThetaText(
-                            text = when {
-                                state.healthy -> magpieUiTr("网关运行中", "Gateway running")
-                                state.starting -> magpieUiTr("正在启动网关…", "Starting gateway…")
-                                state.stopping -> magpieUiTr("正在停止网关…", "Stopping gateway…")
-                                state.downloading -> magpieUiTr("正在下载内核…", "Downloading binary…")
-                                !state.config.isLocal && state.gatewayBaseUrl.isBlank() -> magpieUiTr("尚未配置远程地址", "Remote URL not set")
-                                !state.config.isLocal -> magpieUiTr("远程网关未连接", "Remote gateway unreachable")
-                                !state.binaryInstalled -> magpieUiTr("尚未下载内核", "Binary not downloaded")
-                                else -> magpieUiTr("网关已停止", "Gateway stopped")
-                            },
-                            role = ThetaTextRole.TITLE_LARGE,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        val versionText = state.liveVersion.ifBlank { state.config.installedVersion }
-                        val modeText = modeLabel(state.config.mode, isZh)
-                        ThetaText(
-                            text = buildString {
-                                append(modeText)
-                                if (versionText.isNotBlank()) append(" · $versionText")
-                                append(if (isZh) " · ${state.models.size} 个模型" else " · ${state.models.size} models")
-                            },
-                            role = ThetaTextRole.BODY_SMALL,
-                            color = tokens.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    ThetaStatusBadge(
-                        label = if (state.healthy) magpieUiTr("在线", "Online") else magpieUiTr("离线", "Offline"),
-                        positive = state.healthy,
-                    )
-                }
+                ThetaText(
+                    text = when {
+                        state.healthy -> magpieUiTr("网关运行中", "Gateway running")
+                        state.starting -> magpieUiTr("正在启动网关…", "Starting gateway…")
+                        state.stopping -> magpieUiTr("正在停止网关…", "Stopping gateway…")
+                        state.downloading -> magpieUiTr("正在下载内核…", "Downloading binary…")
+                        !state.config.isLocal && state.gatewayBaseUrl.isBlank() -> magpieUiTr("尚未配置远程地址", "Remote URL not set")
+                        !state.config.isLocal -> magpieUiTr("远程网关未连接", "Remote gateway unreachable")
+                        !state.binaryInstalled -> magpieUiTr("尚未下载内核", "Binary not downloaded")
+                        else -> magpieUiTr("网关已停止", "Gateway stopped")
+                    },
+                    role = ThetaTextRole.TITLE_LARGE,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                val versionText = state.liveVersion.ifBlank { state.config.installedVersion }
+                val healthLabel = if (state.healthy) magpieUiTr("在线", "Online") else magpieUiTr("离线", "Offline")
+                val modeText = modeLabel(state.config.mode, isZh)
+                ThetaText(
+                    text = buildString {
+                        append(healthLabel)
+                        append(" · ").append(modeText)
+                        if (versionText.isNotBlank()) append(" · $versionText")
+                        append(if (isZh) " · ${state.models.size} 个模型" else " · ${state.models.size} models")
+                    },
+                    role = ThetaTextRole.BODY_SMALL,
+                    color = if (state.healthy) tokens.primary else tokens.onSurfaceVariant,
+                )
 
                 if (state.downloading || state.starting || state.stopping || state.refreshingModels) {
                     if (state.downloading && state.downloadProgress > 0f) {
@@ -285,12 +272,7 @@ private fun MagpieHomePage(
                     }
                 }
 
-                // Clean equal-width primary action bar (no ragged FlowRow wrapping)
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
+                PluginActions {
                     when {
                         state.config.isLocal && !state.binaryInstalled -> {
                             ThetaPrimaryButton(
@@ -298,7 +280,7 @@ private fun MagpieHomePage(
                                 onClick = onDownload,
                                 modifier = Modifier.weight(1f),
                             ) {
-                                ThetaText(magpieUiTr("下载最新内核", "Download binary"), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                ThetaText(magpieUiTr("下载最新内核", "Download binary"))
                             }
                         }
                         state.config.isLocal && !state.healthy -> {
@@ -307,14 +289,14 @@ private fun MagpieHomePage(
                                 onClick = onStart,
                                 modifier = Modifier.weight(1f),
                             ) {
-                                ThetaText(magpieUiTr("启动网关", "Start"), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                ThetaText(magpieUiTr("启动网关", "Start"))
                             }
                             ThetaSecondaryButton(
                                 enabled = !busy,
                                 onClick = { onNavigate(MagpieRoute.CONFIG) },
                                 modifier = Modifier.weight(1f),
                             ) {
-                                ThetaText(magpieUiTr("内核与端口", "Binary & ports"), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                ThetaText(magpieUiTr("内核与端口", "Binary & ports"))
                             }
                         }
                         state.config.isLocal && state.healthy -> {
@@ -323,14 +305,14 @@ private fun MagpieHomePage(
                                 onClick = onOpenExternalWeb,
                                 modifier = Modifier.weight(1f),
                             ) {
-                                ThetaText(magpieUiTr("打开管理页", "Open WebUI"), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                ThetaText(magpieUiTr("打开管理页", "Open WebUI"))
                             }
                             ThetaSecondaryButton(
                                 enabled = !busy,
                                 onClick = onStop,
                                 modifier = Modifier.weight(1f),
                             ) {
-                                ThetaText(magpieUiTr("停止网关", "Stop"), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                ThetaText(magpieUiTr("停止网关", "Stop"))
                             }
                         }
                         else -> {
@@ -340,7 +322,7 @@ private fun MagpieHomePage(
                                     onClick = { onNavigate(MagpieRoute.CONFIG) },
                                     modifier = Modifier.weight(1f),
                                 ) {
-                                    ThetaText(magpieUiTr("配置远程网关", "Configure remote"), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    ThetaText(magpieUiTr("配置远程网关", "Configure remote"))
                                 }
                             } else {
                                 ThetaPrimaryButton(
@@ -348,7 +330,7 @@ private fun MagpieHomePage(
                                     onClick = onRefresh,
                                     modifier = Modifier.weight(1f),
                                 ) {
-                                    ThetaText(magpieUiTr("检测并同步", "Check & sync"), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    ThetaText(magpieUiTr("检测并同步", "Check & sync"))
                                 }
                                 if (state.webUrl.isNotBlank()) {
                                     ThetaSecondaryButton(
@@ -356,7 +338,7 @@ private fun MagpieHomePage(
                                         onClick = onOpenExternalWeb,
                                         modifier = Modifier.weight(1f),
                                     ) {
-                                        ThetaText(magpieUiTr("管理页", "WebUI"), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        ThetaText(magpieUiTr("管理页", "WebUI"))
                                     }
                                 }
                             }
@@ -395,6 +377,7 @@ private fun MagpieHomePage(
         ThetaSectionTitle(magpieUiTr("管理与同步", "Manage & sync"))
         ThetaCard {
             ThetaLinkRow(
+                leadingContent = { PluginGlyph(GatewayIcon.MODELS) },
                 title = magpieUiTr("已同步模型", "Synced models"),
                 summary = if (state.models.isEmpty()) {
                     magpieUiTr(
@@ -415,6 +398,7 @@ private fun MagpieHomePage(
             if (state.webUrl.isNotBlank() && (state.healthy || !state.config.isLocal)) {
                 ThetaDivider()
                 ThetaLinkRow(
+                    leadingContent = { PluginGlyph(GatewayIcon.WEB) },
                     title = magpieUiTr("内置浏览器打开管理页", "Open WebUI in built-in browser"),
                     summary = magpieUiTr("无需跳出 Theta，直接配置账号池与模型分组", "Configure accounts and model groups without leaving Theta"),
                     enabled = !busy,
@@ -424,6 +408,7 @@ private fun MagpieHomePage(
             if (state.gatewayBaseUrl.isNotBlank()) {
                 ThetaDivider()
                 ThetaLinkRow(
+                    leadingContent = { PluginGlyph(GatewayIcon.LINK) },
                     title = magpieUiTr("接入地址与 API Key", "Endpoints & API key"),
                     summary = magpieUiTr("复制 OpenAI / Anthropic / Gemini 兼容地址", "Copy OpenAI / Anthropic / Gemini compatible endpoints"),
                     onClick = { onNavigate(MagpieRoute.ENDPOINTS) },
@@ -431,6 +416,7 @@ private fun MagpieHomePage(
             }
             ThetaDivider()
             ThetaLinkRow(
+                leadingContent = { PluginGlyph(GatewayIcon.CONFIG) },
                 title = if (state.config.isLocal) magpieUiTr("内核更新与端口设置", "Binary & port settings") else magpieUiTr("远程连接配置", "Remote gateway settings"),
                 summary = if (state.config.isLocal) {
                     if (isZh) "网关 :${state.config.gatewayPort} · 管理页 :${state.config.webPort}"
@@ -444,6 +430,7 @@ private fun MagpieHomePage(
             if (state.config.isLocal) {
                 ThetaDivider()
                 ThetaLinkRow(
+                    leadingContent = { PluginGlyph(GatewayIcon.LOGS) },
                     title = magpieUiTr("运行日志", "Runtime logs"),
                     summary = if (state.logs.isEmpty()) magpieUiTr("暂无日志输出", "No log output yet") else state.logs.last(),
                     trailingContent = { ValueTrailing(if (isZh) "${state.logs.size} 条" else "${state.logs.size}", tokens.onSurfaceVariant) },
@@ -465,6 +452,7 @@ private fun MagpieHomePage(
                 if (state.healthy) {
                     ThetaDivider()
                     ThetaLinkRow(
+                        leadingContent = { PluginGlyph(GatewayIcon.REFRESH) },
                         title = magpieUiTr("重启网关并刷新模型", "Restart gateway & refresh models"),
                         summary = magpieUiTr("修改端口或更新内核后重新拉起进程", "Restart after changing ports or updating binary"),
                         enabled = !busy,
@@ -545,6 +533,7 @@ private fun MagpieModelsPage(
                         if (!model.reasoningLevels.isNullOrEmpty()) append(if (isZh) " · 思考" else " · reasoning")
                     }
                     ThetaLinkRow(
+                        leadingContent = { PluginGlyph(GatewayIcon.MODELS) },
                         title = model.displayName,
                         summary = meta,
                         trailingContent = {
@@ -587,21 +576,21 @@ private fun MagpieEndpointsPage(
             ThetaLinkRow(
                 title = magpieUiTr("OpenAI 兼容 Base URL", "OpenAI-compatible Base URL"),
                 summary = state.openAiBaseUrl,
-                trailingContent = { CopyPill() },
+                trailingContent = { CopyLabel() },
                 onClick = { onCopy("OpenAI Base URL", state.openAiBaseUrl) },
             )
             ThetaDivider()
             ThetaLinkRow(
                 title = magpieUiTr("Anthropic / Gemini 根地址", "Anthropic / Gemini root URL"),
                 summary = state.gatewayBaseUrl,
-                trailingContent = { CopyPill() },
+                trailingContent = { CopyLabel() },
                 onClick = { onCopy(if (isZh) "网关根地址" else "gateway URL", state.gatewayBaseUrl) },
             )
             ThetaDivider()
             ThetaLinkRow(
                 title = "Gateway API Key",
                 summary = state.effectiveApiKey,
-                trailingContent = { CopyPill() },
+                trailingContent = { CopyLabel() },
                 onClick = { onCopy("API Key", state.effectiveApiKey) },
             )
         }
@@ -612,16 +601,18 @@ private fun MagpieEndpointsPage(
                 ThetaLinkRow(
                     title = magpieUiTr("复制管理页链接", "Copy WebUI URL"),
                     summary = state.webUrl,
-                    trailingContent = { CopyPill() },
+                    trailingContent = { CopyLabel() },
                     onClick = { onCopy(if (isZh) "管理页链接" else "WebUI URL", state.webUrl) },
                 )
                 ThetaDivider()
                 ThetaLinkRow(
+                    leadingContent = { PluginGlyph(GatewayIcon.WEB) },
                     title = magpieUiTr("使用系统浏览器打开", "Open in system browser"),
                     onClick = onOpenExternalWeb,
                 )
                 ThetaDivider()
                 ThetaLinkRow(
+                    leadingContent = { PluginGlyph(GatewayIcon.WEB) },
                     title = magpieUiTr("使用 Theta 内置浏览器打开", "Open in Theta built-in browser"),
                     onClick = onOpenInternalWeb,
                 )
@@ -725,7 +716,7 @@ private fun MagpieConfigPage(
                     Modifier.fillMaxWidth().padding(tokens.pageInset),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    PluginActions {
                         ThetaTextField(
                             value = gwPortDraft,
                             onValueChange = { if (it.all(Char::isDigit) && it.length <= 5) gwPortDraft = it },
@@ -745,7 +736,7 @@ private fun MagpieConfigPage(
                             label = { ThetaText(magpieUiTr("管理页端口", "WebUI port")) },
                         )
                     }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    PluginActions {
                         ThetaSecondaryButton(
                             enabled = !busy,
                             onClick = {
@@ -831,7 +822,7 @@ private fun MagpieLogsPage(
         onBack = onBack,
     ) {
         feedback?.let { FeedbackStrip(it, isError = false) }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        PluginActions {
             ThetaSecondaryButton(
                 enabled = state.logs.isNotEmpty(),
                 onClick = onCopyLogs,
@@ -857,7 +848,7 @@ private fun MagpieLogsPage(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(12.dp)
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(tokens.cardShape)
                         .background(tokens.surfaceContainer)
                         .padding(12.dp),
                 ) {
@@ -883,7 +874,7 @@ private fun FeedbackStrip(message: String, isError: Boolean) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(tokens.cardShape)
-            .background(bg)
+            .background(animateColorAsState(bg, tween(160), label = "feedback").value)
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -910,29 +901,18 @@ private fun ValueTrailing(text: String, color: Color) {
             color = color,
             maxLines = 1,
         )
-        ThetaText(
-            text = "›",
-            role = ThetaTextRole.TITLE_MEDIUM,
-            color = ThetaUi.tokens.onSurfaceVariant.copy(alpha = 0.6f),
-        )
+        PluginGlyph(GatewayIcon.NEXT, ThetaUi.tokens.onSurfaceVariant, 16.dp)
     }
 }
 
 @Composable
-private fun CopyPill() {
-    val tokens = ThetaUi.tokens
-    Box(
-        modifier = Modifier
-            .clip(tokens.statusShape)
-            .background(tokens.primary.copy(alpha = 0.12f))
-            .padding(horizontal = 10.dp, vertical = 4.dp),
+private fun CopyLabel() {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        ThetaText(
-            text = magpieUiTr("复制", "Copy"),
-            role = ThetaTextRole.LABEL_SMALL,
-            fontWeight = FontWeight.Medium,
-            color = tokens.primary,
-        )
+        PluginGlyph(GatewayIcon.COPY, size = 16.dp)
+        ThetaText(magpieUiTr("复制", "Copy"), role = ThetaTextRole.LABEL_MEDIUM, color = ThetaUi.tokens.primary)
     }
 }
 
